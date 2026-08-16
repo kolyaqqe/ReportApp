@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2052">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Отчёт по работе — ввод и ведение записей, экспорт в V.V.xlsx">
+<title>Отчёт по работе</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #eef2f9; color: #1c2333; min-height: 100vh; padding-bottom: 24px;
+  }
+  .topbar {
+    background: linear-gradient(135deg, #0f2052, #1b3a8c); color: #fff;
+    padding: 14px 16px calc(14px + env(safe-area-inset-top));
+    padding-top: calc(14px + env(safe-area-inset-top));
+  }
+  .topbar h1 { margin: 0 0 10px; font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  .topbar .row { display: flex; gap: 8px; }
+  .btn {
+    border: none; border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    font-weight: 600; cursor: pointer; background: rgba(255,255,255,.14); color: #fff;
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: #2f6fed; }
+  .btn.ghost { background: rgba(255,255,255,.10); }
+  .card {
+    background: #fff; border-radius: 14px; margin: 12px 12px 0; padding: 12px 14px;
+    box-shadow: 0 1px 3px rgba(15,32,82,.08);
+  }
+  .monthbar { display: flex; align-items: center; gap: 8px; }
+  .monthbar .nav {
+    width: 42px; height: 42px; border-radius: 12px; border: none; font-size: 18px;
+    background: #e4ebf7; color: #1b3a8c; cursor: pointer; flex: none;
+  }
+  .monthbar .mid { flex: 1; text-align: center; min-width: 0; }
+  .monthbar .mid .m { font-size: 17px; font-weight: 700; }
+  .monthbar .mid .s { font-size: 12px; color: #6b7690; margin-top: 2px; }
+  .menu-wrap { position: relative; }
+  .dots {
+    width: 42px; height: 42px; border-radius: 12px; border: none; background: #e4ebf7;
+    color: #1b3a8c; font-size: 18px; cursor: pointer;
+  }
+  .menu {
+    display: none; position: absolute; right: 0; top: 48px; z-index: 50;
+    background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18);
+    min-width: 210px; overflow: hidden;
+  }
+  .menu.open { display: block; }
+  .menu button {
+    display: block; width: 100%; border: none; background: none; text-align: left;
+    padding: 13px 16px; font-size: 15px; cursor: pointer; color: #1c2333;
+  }
+  .menu button:active { background: #eef2f9; }
+  .menu button.danger { color: #c0392b; }
+  .totals { display: flex; gap: 8px; margin: 12px 12px 0; }
+  .total {
+    flex: 1; background: #fff; border-radius: 14px; padding: 10px 8px; text-align: center;
+    box-shadow: 0 1px 3px rgba(15,32,82,.08);
+  }
+  .total .l { font-size: 11px; color: #6b7690; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .total .v { font-size: 15px; font-weight: 700; margin-top: 4px; white-space: nowrap; }
+  .total .v.green { color: #1e8e3e; }
+  .total .v.red { color: #d93025; }
+  .total .v.blue { color: #1b3a8c; }
+  .carry-line { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .carry-line label { font-size: 14px; color: #4a5568; flex: none; }
+  .carry-line input {
+    width: 130px; border: 1px solid #c9d4e8; border-radius: 8px; padding: 7px 10px;
+    font-size: 15px; text-align: center; outline: none;
+  }
+  .carry-line input:focus { border-color: #2f6fed; }
+  .list-title { margin: 16px 16px 4px; font-size: 13px; font-weight: 700; color: #6b7690; text-transform: uppercase; letter-spacing: .5px; }
+  .entry {
+    background: #fff; border-radius: 14px; margin: 10px 12px 0; padding: 12px 14px;
+    box-shadow: 0 1px 3px rgba(15,32,82,.08); position: relative;
+  }
+  .entry .head { display: flex; align-items: flex-start; gap: 10px; }
+  .entry .day {
+    flex: none; width: 42px; height: 42px; border-radius: 12px; background: #e4ebf7;
+    color: #1b3a8c; font-weight: 800; font-size: 17px; display: flex; align-items: center;
+    justify-content: center;
+  }
+  .entry .work { font-weight: 700; font-size: 15px; line-height: 1.3; }
+  .entry .meta { font-size: 13px; color: #6b7690; margin-top: 3px; }
+  .entry .ed { display: flex; flex-direction: column; gap: 4px; margin-left: auto; }
+  .entry .ed button {
+    width: 30px; height: 30px; border-radius: 8px; border: none; background: #eef2f9;
+    font-size: 14px; cursor: pointer; color: #1b3a8c;
+  }
+  .entry .money { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip {
+    font-size: 13px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    background: #e8f4ec; color: #1e8e3e;
+  }
+  .chip.loss { background: #fdeeee; color: #d93025; }
+  .chip.salary { background: #eef2f9; color: #1b3a8c; }
+  .big-add {
+    display: block; width: calc(100% - 24px); margin: 14px 12px 0; padding: 14px;
+    border: 2px dashed #b9c7e0; border-radius: 14px; background: none; color: #1b3a8c;
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .form { background: #fff; border-radius: 14px; margin: 12px 12px 0; padding: 14px; box-shadow: 0 1px 3px rgba(15,32,82,.08); }
+  .form h3 { margin: 0 0 12px; font-size: 16px; color: #1b3a8c; }
+  .form .f { margin-bottom: 10px; }
+  .form .f label { display: block; font-size: 12px; font-weight: 700; color: #6b7690; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .4px; }
+  .form .f input, .form .f select {
+    width: 100%; border: 1px solid #c9d4e8; border-radius: 10px; padding: 11px 12px;
+    font-size: 16px; outline: none; background: #fbfcfe;
+  }
+  .form .f input:focus { border-color: #2f6fed; background: #fff; }
+  .form .frow { display: flex; gap: 8px; }
+  .form .frow .f { flex: 1; }
+  .form .exp-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .form .exp-row input { flex: 1; border: 1px solid #c9d4e8; border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none; background: #fbfcfe; }
+  .form .exp-row .rm { flex: none; width: 40px; height: 40px; border: none; border-radius: 10px; background: #fdeeee; color: #d93025; font-size: 16px; cursor: pointer; }
+  .form .add-exp { border: 1px dashed #b9c7e0; background: none; color: #1b3a8c; border-radius: 10px; padding: 9px; width: 100%; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .form .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .form .actions .btn { background: #e4ebf7; color: #1b3a8c; }
+  .form .actions .btn.save { background: #2f6fed; color: #fff; }
+  .empty {
+    text-align: center; color: #6b7690; padding: 40px 24px; font-size: 15px; line-height: 1.6;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(80px);
+    background: #1c2333; color: #fff; padding: 11px 20px; border-radius: 999px; font-size: 14px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.25); transition: transform .25s; z-index: 100; max-width: 90vw; text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .confirm {
+    position: fixed; inset: 0; background: rgba(15,20,40,.55); z-index: 200;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .confirm .box { background: #fff; border-radius: 16px; padding: 20px; max-width: 340px; width: 100%; }
+  .confirm .box p { margin: 0 0 16px; font-size: 15px; line-height: 1.5; }
+  .confirm .box .row { display: flex; gap: 8px; }
+  .confirm .box .btn { color: #fff; }
+  .hidden { display: none !important; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Отчёт по работе</h1>
+  <div class="row">
+    <button class="btn" id="btnImport">Загрузить файл</button>
+    <button class="btn primary" id="btnExport">Скачать V.V.xlsx</button>
+  </div>
+</div>
+
+<div class="card monthbar">
+  <button class="nav" id="btnPrev">◀</button>
+  <div class="mid">
+    <div class="m" id="monthName">—</div>
+    <div class="s" id="monthSub"></div>
+  </div>
+  <button class="nav" id="btnNext">▶</button>
+  <div class="menu-wrap">
+    <button class="dots" id="btnMenu">⋯</button>
+    <div class="menu" id="menu">
+      <button id="btnNewMonth">Новый месяц</button>
+      <button class="danger" id="btnDelMonth">Удалить месяц</button>
+    </div>
+  </div>
+</div>
+
+<div class="totals" id="totals">
+  <div class="total"><div class="l">Прибыль</div><div class="v green" id="tProfit">0 ₽</div></div>
+  <div class="total"><div class="l">Убыток</div><div class="v red" id="tLoss">0 ₽</div></div>
+  <div class="total"><div class="l">Остаток</div><div class="v blue" id="tBalance">0 ₽</div></div>
+</div>
+
+<div class="card">
+  <div class="carry-line">
+    <label>Остаток на начало месяца:</label>
+    <input type="text" inputmode="decimal" id="carryInput" placeholder="0">
+  </div>
+</div>
+
+<div class="list-title">Записи месяца</div>
+<div id="entries"></div>
+
+<div class="empty hidden" id="emptyState">
+  Пока нет данных.<br>Нажмите «Загрузить файл», чтобы открыть ваш V.V.xlsx,<br>или создайте новый месяц через меню ⋯
+</div>
+
+<button class="big-add hidden" id="btnAdd">+ Добавить запись</button>
+
+<div class="form hidden" id="formPanel">
+  <h3 id="formTitle">Новая запись</h3>
+  <div class="f frow">
+    <div class="f">
+      <label>Число (день)</label>
+      <input type="text" inputmode="numeric" id="fDay" placeholder="1–31">
+    </div>
+    <div class="f">
+      <label>З/П, ₽</label>
+      <input type="text" inputmode="decimal" id="fSalary" placeholder="0">
+    </div>
+  </div>
+  <div class="f">
+    <label>Работа</label>
+    <input type="text" id="fWork" placeholder="Например: Мойка бассейна">
+  </div>
+  <div class="f">
+    <label>Объект</label>
+    <input type="text" id="fObject" placeholder="Например: Томилино">
+  </div>
+  <div class="f">
+    <label>Прибыль, ₽</label>
+    <input type="text" inputmode="decimal" id="fProfit" placeholder="0">
+  </div>
+  <div class="f">
+    <label>Убытки (расходы)</label>
+    <div id="expRows"></div>
+    <button class="add-exp" id="btnAddExp">+ Добавить расход</button>
+  </div>
+  <div class="actions">
+    <button class="btn" id="btnCancel">Отмена</button>
+    <button class="btn save" id="btnSave">Сохранить</button>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".xlsx">
+
+<div class="toast" id="toast"></div>
+
+<script src="exceljs.min.js"></script>
+<script>
+'use strict';
+
+var LS_KEY = 'vv_report_v1';
+var state = loadState();
+var currentKey = null;
+var editId = null;
+
+var MONTHS_RU = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && s.months && s.order) return s;
+    }
+  } catch (e) {}
+  return { months: {}, order: [] };
+}
+function saveState() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+function money(v) {
+  var n = parseNum(v);
+  return n === 0 ? '0 ₽' : n.toLocaleString('ru-RU') + ' ₽';
+}
+function parseNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  var s = String(v).replace(/\s+/g, '').replace(/,/g, '.');
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+function numOrNull(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return v;
+  var s = String(v).replace(/\s+/g, '').replace(/,/g, '.');
+  if (s === '') return null;
+  var n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+function cellVal(v) {
+  if (v && typeof v === 'object' && 'result' in v) return v.result;
+  return v;
+}
+function cellText(v) {
+  var x = cellVal(v);
+  if (x === null || x === undefined) return '';
+  if (typeof x === 'number') return String(x);
+  return String(x).trim();
+}
+
+function monthByKey(key) {
+  if (!key) return null;
+  var m = state.months[key];
+  if (m) return m;
+  var parts = key.split('-');
+  if (parts.length !== 2) return null;
+  var y = parseInt(parts[0], 10), mo = parseInt(parts[1], 10);
+  if (!y || !mo || mo < 1 || mo > 12) return null;
+  var pad = (mo < 10 ? '0' : '') + mo;
+  var name = '01.' + pad + '.' + y;
+  m = { name: name, carry: 0, entries: [] };
+  state.months[key] = m;
+  return m;
+}
+function sheetToKey(sheetName) {
+  var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(sheetName);
+  if (!m) return null;
+  return m[3] + '-' + m[2];
+}
+function keyDisplay(key) {
+  var parts = key.split('-');
+  var mo = parseInt(parts[1], 10), y = parseInt(parts[0], 10);
+  return MONTHS_RU[mo - 1] + ' ' + y;
+}
+function monthTotals(key) {
+  var m = monthByKey(key);
+  var profit = 0, loss = 0;
+  for (var i = 0; i < m.entries.length; i++) {
+    var e = m.entries[i];
+    profit += parseNum(e.profit);
+    for (var j = 0; j < e.expenses.length; j++) loss += parseNum(e.expenses[j].amount);
+    loss += parseNum(e.salary);
+  }
+  var carry = parseNum(m.carry);
+  return { profit: profit, loss: loss, carry: carry, balance: carry + profit - loss };
+}
+
+function setCurrent(key, silent) {
+  currentKey = key;
+  if (!silent) saveState();
+  render();
+}
+function goMonth(delta) {
+  var idx = state.order.indexOf(currentKey);
+  var next = state.order[idx + delta];
+  if (!next) {
+    next = addNextMonth();
+    if (!next) return;
+  }
+  currentKey = next;
+  saveState();
+  render();
+}
+function addNextMonth() {
+  var last = state.order.length ? state.order[state.order.length - 1] : null;
+  var base;
+  if (last) {
+    var p = last.split('-');
+    var y = parseInt(p[0], 10), mo = parseInt(p[1], 10);
+    mo++; if (mo > 12) { mo = 1; y++; }
+    base = y + '-' + (mo < 10 ? '0' : '') + mo;
+  } else {
+    var d = new Date();
+    base = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1);
+  }
+  if (state.months[base]) return base;
+  var carry = last ? monthTotals(last).balance : 0;
+  monthByKey(base).carry = carry;
+  state.order.push(base);
+  return base;
+}
+
+/* ---------- import ---------- */
+function colNum(l) {
+  var n = 0;
+  for (var i = 0; i < l.length; i++) n = n * 26 + (l.charCodeAt(i) - 64);
+  return n;
+}
+function mergeSlaves(ws) {
+  var set = {};
+  var merges = ws.model.merges || [];
+  for (var i = 0; i < merges.length; i++) {
+    var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(merges[i]);
+    if (!m) continue;
+    var c1 = colNum(m[1]), c2 = colNum(m[3]);
+    var r1 = parseInt(m[2], 10), r2 = parseInt(m[4], 10);
+    var master = r1 + ':' + c1;
+    for (var r = r1; r <= r2; r++)
+      for (var c = c1; c <= c2; c++)
+        if (r + ':' + c !== master) set[r + ':' + c] = true;
+  }
+  return set;
+}
+function parseSheet(ws) {
+  var key = sheetToKey(ws.name);
+  if (!key) return null;
+  var m = { name: ws.name, carry: 0, entries: [] };
+  var lastEntry = null;
+  var slaves = mergeSlaves(ws);
+  var maxRow = ws.actualRowCount || ws.rowCount;
+  for (var r = 1; r <= maxRow; r++) {
+    var row = ws.getRow(r);
+    var B = slaves[r + ':2'] ? null : cellVal(row.getCell(2).value);
+    var C = slaves[r + ':3'] ? '' : cellText(row.getCell(3).value);
+    var D = slaves[r + ':4'] ? '' : cellText(row.getCell(4).value);
+    var F = slaves[r + ':6'] ? null : cellVal(row.getCell(6).value);
+    var G = slaves[r + ':7'] ? '' : cellText(row.getCell(7).value);
+    var H = slaves[r + ':8'] ? null : cellVal(row.getCell(8).value);
+    var I = slaves[r + ':9'] ? null : cellVal(row.getCell(9).value);
+    if (r === 2) { m.carry = parseNum(F); continue; }
+    if (r === 1) continue;
+    var day = numOrNull(B);
+    var profit = numOrNull(F), expAmt = numOrNull(H), salary = numOrNull(I);
+    if (day !== null && (C || D || profit !== null || G || expAmt !== null || salary !== null)) {
+      lastEntry = {
+        id: uid(), day: day, work: C, object: D,
+        profit: profit, salary: salary,
+        expenses: (G || expAmt !== null) ? [{ type: G, amount: expAmt }] : []
+      };
+      m.entries.push(lastEntry);
+    } else if (lastEntry && (G || expAmt !== null)) {
+      lastEntry.expenses.push({ type: G, amount: expAmt });
+    }
+  }
+  return { key: key, month: m };
+}
+
+function doImport() {
+  var f = document.getElementById('fileInput').files[0];
+  if (!f) return;
+  showConfirm('Загрузка файла заменит все текущие данные приложения данными из выбранного файла. Продолжить?', function () {
+    f.arrayBuffer().then(function (ab) {
+      var wb = new ExcelJS.Workbook();
+      return wb.xlsx.load(ab);
+    }).then(function (wb) {
+      var months = {}, order = [];
+      for (var i = 0; i < wb.worksheets.length; i++) {
+        var res = parseSheet(wb.worksheets[i]);
+        if (res) { months[res.key] = res.month; order.push(res.key); }
+      }
+      if (!order.length) { toast('В файле не найдено ни одного листа с датой (01.08.2026)'); return; }
+      state.months = months; state.order = order;
+      currentKey = order[order.length - 1];
+      saveState(); render();
+      toast('Загружено месяцев: ' + order.length);
+    }).catch(function (e) {
+      toast('Не удалось открыть файл: ' + e.message);
+    });
+  }, 'Продолжить');
+}
+
+/* ---------- export ---------- */
+function exportFile() {
+  if (!state.order.length) { toast('Нет данных для сохранения'); return; }
+  var FMT_F = '#,##0\\ [$₽-485]';
+  var FMT_L = '#,##0\\ "₽"';
+  var FMT_HI = '#,##0\\ [$₽-419]';
+  var MED = { top: { style: 'medium' }, left: { style: 'medium' }, bottom: { style: 'medium' }, right: { style: 'medium' } };
+  var HEAD_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
+  var HEADER_FONT = { name: 'Montserrat', size: 16, bold: true };
+  var DATA_FONT = { name: 'Montserrat', size: 16 };
+  var CENTER = { horizontal: 'center', vertical: 'middle' };
+
+  var wb = new ExcelJS.Workbook();
+  for (var oi = 0; oi < state.order.length; oi++) {
+    var key = state.order[oi];
+    var m = state.months[key];
+    if (!m) continue;
+    var t = monthTotals(key);
+    var ws = wb.addWorksheet(m.name);
+    ws.columns = [6.71, 17.43, 49.43, 35, 24, 50, 21, 29.86, 6.29, 28.57, 21.57, 28.43].map(function (w) { return { width: w }; });
+    ws.mergeCells('F1:G1');
+
+    var headers = { B1: 'Число', C1: 'Работа', D1: 'Объект', E1: 'Прибыль', F1: 'Убыток', H1: 'З/П', J1: 'Прибыль', K1: 'Убыток', L1: 'Остаток' };
+    Object.keys(headers).forEach(function (addr) {
+      var c = ws.getCell(addr);
+      c.value = headers[addr];
+      c.font = HEADER_FONT;
+      c.alignment = CENTER;
+      c.border = MED;
+      c.fill = HEAD_FILL;
+    });
+    var row2 = ws.getRow(2);
+    row2.getCell(2).value = 1; row2.getCell(2).font = HEADER_FONT;
+    row2.getCell(3).value = 'Остаток';
+    var cE2 = row2.getCell(5); cE2.value = parseNum(m.carry); cE2.numFmt = FMT_F;
+    var cJ2 = row2.getCell(10);
+    cJ2.value = { formula: 'SUM(E:E)', result: t.carry + t.profit };
+    cJ2.numFmt = FMT_F;
+    var cK2 = row2.getCell(11);
+    cK2.value = { formula: 'SUM(G:H)', result: t.loss };
+    cK2.numFmt = FMT_L;
+    var cL2 = row2.getCell(12);
+    cL2.value = { formula: 'J2-K2', result: t.balance };
+    cL2.numFmt = FMT_F;
+    row2.eachCell({ includeEmpty: true }, function (c, col) {
+      if (col >= 2 && col <= 12) {
+        c.border = MED;
+        c.alignment = CENTER;
+        c.font = c.font || {};
+        c.font.name = 'Montserrat'; c.font.size = 16;
+        c.fill = HEAD_FILL;
+      }
+    });
+
+    var entries = m.entries.slice().sort(function (a, b) {
+      return (a.day - b.day) || (a._i - b._i);
+    }).map(function (e, i) { e._i = i; return e; });
+    var r = 3;
+    for (var ei = 0; ei < entries.length; ei++) {
+      var e = entries[ei];
+      var exp = e.expenses && e.expenses.length ? e.expenses : [{ type: '', amount: null }];
+      var r0 = r;
+      for (var xi = 0; xi < exp.length; xi++) {
+        var row = ws.getRow(r);
+        if (xi === 0) {
+          var cB = row.getCell(2); cB.value = e.day; cB.font = HEADER_FONT;
+          row.getCell(3).value = e.work || null;
+          row.getCell(4).value = e.object || null;
+          var cE = row.getCell(5);
+          cE.value = e.profit === null || e.profit === undefined ? null : parseNum(e.profit);
+          cE.numFmt = FMT_F;
+          var cH = row.getCell(8);
+          cH.value = e.salary === null || e.salary === undefined ? null : parseNum(e.salary);
+          cH.numFmt = FMT_HI;
+        }
+        var cF = row.getCell(6); cF.value = exp[xi].type || null;
+        var cG = row.getCell(7);
+        cG.value = exp[xi].amount === null || exp[xi].amount === undefined ? null : parseNum(exp[xi].amount);
+        cG.numFmt = FMT_HI;
+        for (var col = 2; col <= 8; col++) {
+          var cell = row.getCell(col);
+          cell.border = MED;
+          cell.alignment = CENTER;
+          if (!cell.font || !cell.font.name) { cell.font = DATA_FONT; }
+          else { cell.font.name = 'Montserrat'; cell.font.size = 16; }
+        }
+        r++;
+      }
+      if (exp.length > 1) {
+        for (var mc = 2; mc <= 4; mc++) ws.mergeCells(r0, mc, r0 + exp.length - 1, mc);
+        ws.mergeCells(r0, 5, r0 + exp.length - 1, 5);
+        ws.mergeCells(r0, 8, r0 + exp.length - 1, 8);
+      }
+    }
+    for (var hr = 1; hr <= r - 1; hr++) ws.getRow(hr).height = 46.5;
+  }
+  wb.xlsx.writeBuffer().then(function (buf) {
+    var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'V.V.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast('Файл V.V.xlsx скачан');
+  }).catch(function (e) {
+    toast('Ошибка сохранения: ' + e.message);
+  });
+}
+
+/* ---------- render ---------- */
+function render() {
+  if (!state.order.length) {
+    currentKey = null;
+    document.getElementById('emptyState').classList.remove('hidden');
+    document.getElementById('btnAdd').classList.add('hidden');
+    document.getElementById('totals').classList.add('hidden');
+    document.getElementById('monthName').textContent = 'Нет данных';
+    document.getElementById('monthSub').textContent = 'Загрузите файл или создайте месяц';
+    document.getElementById('carryInput').value = '';
+    document.getElementById('entries').innerHTML = '';
+    return;
+  }
+  if (!currentKey || !state.months[currentKey]) currentKey = state.order[state.order.length - 1];
+  var m = monthByKey(currentKey);
+  var t = monthTotals(currentKey);
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('btnAdd').classList.remove('hidden');
+  document.getElementById('totals').classList.remove('hidden');
+  document.getElementById('monthName').textContent = keyDisplay(currentKey);
+  document.getElementById('monthSub').textContent = m.name + ' · ' + m.entries.length + ' записей';
+  document.getElementById('tProfit').textContent = money(t.profit);
+  document.getElementById('tLoss').textContent = money(t.loss);
+  document.getElementById('tBalance').textContent = money(t.balance);
+  var carryInput = document.getElementById('carryInput');
+  if (document.activeElement !== carryInput) carryInput.value = parseNum(m.carry) ? String(parseNum(m.carry)) : '';
+
+  var box = document.getElementById('entries');
+  box.innerHTML = '';
+  var sorted = m.entries.slice().sort(function (a, b) { return a.day - b.day; });
+  for (var i = 0; i < sorted.length; i++) {
+    box.appendChild(entryCard(sorted[i]));
+  }
+}
+function entryCard(e) {
+  var div = document.createElement('div');
+  div.className = 'entry';
+  var meta = [];
+  if (e.object) meta.push('📍 ' + e.object);
+  var html = '<div class="head"><div class="day">' + e.day + '</div><div style="flex:1;min-width:0">' +
+    '<div class="work">' + esc(e.work || '—') + '</div>' +
+    (meta.length ? '<div class="meta">' + meta.join(' · ') + '</div>' : '') +
+    '</div><div class="ed"><button data-act="edit" data-id="' + e.id + '" title="Изменить">✎</button>' +
+    '<button data-act="del" data-id="' + e.id + '" title="Удалить">✕</button></div></div><div class="money">';
+  if (e.profit !== null && e.profit !== undefined) html += '<span class="chip">+ ' + money(e.profit) + '</span>';
+  if (e.salary !== null && e.salary !== undefined) html += '<span class="chip salary">З/П ' + money(e.salary) + '</span>';
+  for (var i = 0; i < (e.expenses || []).length; i++) {
+    var x = e.expenses[i];
+    html += '<span class="chip loss">' + esc(x.type || 'Расход') + ': −' + money(x.amount) + '</span>';
+  }
+  html += '</div></div>';
+  div.innerHTML = html;
+  div.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'edit') openForm(b.dataset.id);
+    else if (b.dataset.act === 'del') deleteEntry(b.dataset.id);
+  });
+  return div;
+}
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* ---------- form ---------- */
+function openForm(id) {
+  editId = id || null;
+  var f = document.getElementById('formPanel');
+  f.classList.remove('hidden');
+  document.getElementById('formTitle').textContent = id ? 'Изменить запись' : 'Новая запись';
+  var m = monthByKey(currentKey);
+  var e = id ? m.entries.filter(function (x) { return x.id === id; })[0] : null;
+  document.getElementById('fDay').value = e ? String(e.day) : '';
+  document.getElementById('fWork').value = e ? (e.work || '') : '';
+  document.getElementById('fObject').value = e ? (e.object || '') : '';
+  document.getElementById('fProfit').value = e && e.profit !== null ? String(e.profit) : '';
+  document.getElementById('fSalary').value = e && e.salary !== null ? String(e.salary) : '';
+  var exp = e && e.expenses && e.expenses.length ? e.expenses : [{ type: '', amount: null }];
+  document.getElementById('expRows').innerHTML = '';
+  exp.forEach(function (x) { addExpRow(x.type || '', x.amount !== null ? String(x.amount) : ''); });
+  f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  document.getElementById('fDay').focus();
+}
+function closeForm() {
+  document.getElementById('formPanel').classList.add('hidden');
+  editId = null;
+}
+function addExpRow(type, amount) {
+  var box = document.getElementById('expRows');
+  var div = document.createElement('div');
+  div.className = 'exp-row';
+  div.innerHTML = '<input type="text" placeholder="Тип (Дизель, Краска…)" value="' + esc(type) + '">' +
+    '<input type="text" inputmode="decimal" placeholder="Сумма, ₽" value="' + esc(amount) + '">' +
+    '<button class="rm" title="Убрать">✕</button>';
+  div.querySelector('.rm').addEventListener('click', function () { div.remove(); });
+  box.appendChild(div);
+}
+function saveEntry() {
+  var m = monthByKey(currentKey);
+  var day = parseInt(document.getElementById('fDay').value.replace(/\s/g, ''), 10);
+  if (!day || day < 1 || day > 31) { toast('Укажите число (день от 1 до 31)'); return; }
+  var profit = numOrNull(document.getElementById('fProfit').value);
+  var salary = numOrNull(document.getElementById('fSalary').value);
+  var expRows = document.querySelectorAll('#expRows .exp-row');
+  var expenses = [];
+  for (var i = 0; i < expRows.length; i++) {
+    var t = expRows[i].querySelector('input').value.trim();
+    var a = numOrNull(expRows[i].querySelectorAll('input')[1].value);
+    if (t || a !== null) expenses.push({ type: t, amount: a });
+  }
+  var rec = {
+    day: day,
+    work: document.getElementById('fWork').value.trim(),
+    object: document.getElementById('fObject').value.trim(),
+    profit: profit, salary: salary, expenses: expenses
+  };
+  if (editId) {
+    for (var j = 0; j < m.entries.length; j++) {
+      if (m.entries[j].id === editId) {
+        rec.id = editId;
+        m.entries[j] = rec;
+        break;
+      }
+    }
+  } else {
+    rec.id = uid();
+    m.entries.push(rec);
+  }
+  closeForm();
+  saveState();
+  render();
+  toast('Запись сохранена');
+}
+function deleteEntry(id) {
+  var m = monthByKey(currentKey);
+  showConfirm('Удалить эту запись?', function () {
+    m.entries = m.entries.filter(function (x) { return x.id !== id; });
+    saveState(); render();
+    toast('Запись удалена');
+  });
+}
+function deleteMonth() {
+  if (!currentKey) return;
+  var m = monthByKey(currentKey);
+  showConfirm('Удалить месяц «' + m.name + '» со всеми записями?', function () {
+    delete state.months[currentKey];
+    state.order = state.order.filter(function (k) { return k !== currentKey; });
+    currentKey = state.order.length ? state.order[state.order.length - 1] : null;
+    saveState(); render();
+    toast('Месяц удалён');
+  });
+}
+
+/* ---------- ui utils ---------- */
+var toastTimer = null;
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+}
+function showConfirm(msg, onOk, okText) {
+  var wrap = document.createElement('div');
+  wrap.className = 'confirm';
+  wrap.innerHTML = '<div class="box"><p>' + esc(msg) + '</p><div class="row">' +
+    '<button class="btn" style="background:#e4ebf7;color:#1b3a8c" id="cNo">Отмена</button>' +
+    '<button class="btn" style="background:#d93025" id="cOk">' + esc(okText || 'Удалить') + '</button></div></div>';
+  wrap.querySelector('#cNo').addEventListener('click', function () { wrap.remove(); });
+  wrap.querySelector('#cOk').addEventListener('click', function () { wrap.remove(); onOk(); });
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) wrap.remove(); });
+  document.body.appendChild(wrap);
+}
+
+/* ---------- events ---------- */
+document.getElementById('btnImport').addEventListener('click', function () { document.getElementById('fileInput').click(); });
+document.getElementById('fileInput').addEventListener('change', doImport);
+document.getElementById('btnExport').addEventListener('click', exportFile);
+document.getElementById('btnPrev').addEventListener('click', function () { goMonth(-1); });
+document.getElementById('btnNext').addEventListener('click', function () { goMonth(1); });
+document.getElementById('btnMenu').addEventListener('click', function (e) {
+  e.stopPropagation();
+  document.getElementById('menu').classList.toggle('open');
+});
+document.addEventListener('click', function () { document.getElementById('menu').classList.remove('open'); });
+document.getElementById('btnNewMonth').addEventListener('click', function () {
+  var k = addNextMonth();
+  saveState();
+  currentKey = k;
+  render();
+  toast('Создан месяц: ' + keyDisplay(k));
+});
+document.getElementById('btnDelMonth').addEventListener('click', deleteMonth);
+document.getElementById('btnAdd').addEventListener('click', function () { openForm(null); });
+document.getElementById('btnAddExp').addEventListener('click', function () { addExpRow('', ''); });
+document.getElementById('btnCancel').addEventListener('click', closeForm);
+document.getElementById('btnSave').addEventListener('click', saveEntry);
+document.getElementById('carryInput').addEventListener('change', function () {
+  if (!currentKey) return;
+  var m = monthByKey(currentKey);
+  m.carry = parseNum(this.value);
+  saveState();
+  render();
+});
+document.getElementById('formPanel').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') e.preventDefault();
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
+}
+
+render();
+</script>
+</body>
+</html>
